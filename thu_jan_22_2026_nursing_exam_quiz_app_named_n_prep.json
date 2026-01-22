@@ -1,0 +1,246 @@
+{
+  "currentUserLogin": "appstore1012345-ai",
+  "threadUrl": "https://github.com/copilot/c/3160e9a1-6a8e-42af-9d8d-ae11c30c0f47",
+  "threadName": "Nursing exam quiz app named N-prep",
+  "messages": [
+    {
+      "id": "root",
+      "role": "user",
+      "createdAt": "",
+      "threadID": "",
+      "references": null
+    },
+    {
+      "id": "b9a34278-943b-4a52-b071-289eeb546052",
+      "parentMessageID": "root",
+      "role": "user",
+      "content": "Create a quiz app related to nirses exam",
+      "createdAt": "2026-01-22T09:05:33.242Z",
+      "threadID": "3160e9a1-6a8e-42af-9d8d-ae11c30c0f47",
+      "references": [],
+      "skillExecutions": []
+    },
+    {
+      "id": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+      "parentMessageID": "b9a34278-943b-4a52-b071-289eeb546052",
+      "intent": "conversation",
+      "role": "assistant",
+      "model": "",
+      "content": "Do you mean a nursing exam (\"nurses\") quiz app? Before I build, two quick clarifying questions:\n1. Did you mean \"nurses\" exam?\n2. Which platform do you want — web app (runs in browser), mobile (Flutter / React Native), or native Android/iOS? Any required features (timed tests, categories, user accounts, analytics, admin to add questions)?\n\nWhile you answer, I prepared a simple, ready-to-run web prototype you can try immediately. It’s a single-page React app (Vite) that:\n- Loads a set of nursing-related questions from JSON\n- Lets learners choose a category and number of questions\n- Runs a timed quiz, shows score, and provides a review screen\n- Saves progress locally (localStorage)\n\nYou can use this as a starting point and tell me which features to add (user accounts, backend, question import/export, adaptive testing, analytics, or mobile port).\n\nProject files (run instructions follow):\n\n```json name=package.json\n{\n  \"name\": \"nurse-quiz\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.2.0\",\n    \"react-dom\": \"^18.2.0\"\n  },\n  \"devDependencies\": {\n    \"vite\": \"^5.0.0\"\n  }\n}\n```\n\n```html name=index.html\n<!doctype html>\n<html>\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\" />\n    <title>Nurse Quiz</title>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.jsx\"></script>\n  </body>\n</html>\n```\n\n```javascript name=src/main.jsx\nimport React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport App from './App.jsx'\nimport './styles.css'\n\ncreateRoot(document.getElementById('root')).render(<App />)\n```\n\n```javascript name=src/App.jsx\nimport React, { useEffect, useState } from 'react'\nimport Quiz from './components/Quiz.jsx'\nimport questionsData from './data/questions.json'\n\nexport default function App() {\n  const [category, setCategory] = useState('All')\n  const [numQuestions, setNumQuestions] = useState(10)\n  const [started, setStarted] = useState(false)\n  const categories = ['All', ...Array.from(new Set(questionsData.map(q => q.category)))]\n\n  useEffect(() => {\n    // load defaults from localStorage\n    const s = localStorage.getItem('nurse-quiz-settings')\n    if (s) {\n      const parsed = JSON.parse(s)\n      setCategory(parsed.category || 'All')\n      setNumQuestions(parsed.numQuestions || 10)\n    }\n  }, [])\n\n  useEffect(() => {\n    localStorage.setItem('nurse-quiz-settings', JSON.stringify({ category, numQuestions }))\n  }, [category, numQuestions])\n\n  const startQuiz = () => setStarted(true)\n  const reset = () => setStarted(false)\n\n  return (\n    <div className=\"container\">\n      <h1>Nurse Exam Quiz</h1>\n      {!started ? (\n        <div className=\"setup\">\n          <label>\n            Category:\n            <select value={category} onChange={e => setCategory(e.target.value)}>\n              {categories.map(c => <option key={c} value={c}>{c}</option>)}\n            </select>\n          </label>\n\n          <label>\n            Number of questions:\n            <input\n              type=\"number\"\n              min=\"1\"\n              max=\"100\"\n              value={numQuestions}\n              onChange={e => setNumQuestions(Number(e.target.value))}\n            />\n          </label>\n\n          <button onClick={startQuiz}>Start Quiz</button>\n\n          <section className=\"about\">\n            <h2>How it works</h2>\n            <p>Choose a category and number of questions, then take the timed quiz. Review answers at the end.</p>\n          </section>\n        </div>\n      ) : (\n        <Quiz\n          questions={questionsData}\n          category={category}\n          numQuestions={numQuestions}\n          onExit={reset}\n        />\n      )}\n    </div>\n  )\n}\n```\n\n```javascript name=src/components/Quiz.jsx\nimport React, { useEffect, useMemo, useState } from 'react'\nimport QuestionCard from './QuestionCard.jsx'\n\nfunction shuffle(a){ return a.sort(()=> Math.random() - 0.5) }\n\nexport default function Quiz({ questions, category, numQuestions, onExit }) {\n  const filtered = useMemo(() => {\n    const pool = category === 'All' ? questions : questions.filter(q => q.category === category)\n    return shuffle([...pool]).slice(0, Math.min(numQuestions, pool.length))\n  }, [questions, category, numQuestions])\n\n  const [index, setIndex] = useState(0)\n  const [answers, setAnswers] = useState(() => Array(filtered.length).fill(null))\n  const [secondsLeft, setSecondsLeft] = useState(() => filtered.length * 45) // default 45s per Q\n  const [finished, setFinished] = useState(false)\n\n  useEffect(() => {\n    if (finished) return\n    if (secondsLeft <= 0) {\n      setFinished(true)\n      return\n    }\n    const t = setInterval(() => setSecondsLeft(s => s - 1), 1000)\n    return () => clearInterval(t)\n  }, [secondsLeft, finished])\n\n  const handleAnswer = (choice) => {\n    const next = [...answers]\n    next[index] = choice\n    setAnswers(next)\n  }\n\n  const next = () => setIndex(i => Math.min(i + 1, filtered.length - 1))\n  const prev = () => setIndex(i => Math.max(i - 1, 0))\n\n  const submit = () => setFinished(true)\n\n  const score = finished\n    ? filtered.reduce((acc, q, i) => acc + (answers[i] === q.correct ? 1 : 0), 0)\n    : null\n\n  if (filtered.length === 0) {\n    return (\n      <div>\n        <p>No questions found for this category.</p>\n        <button onClick={onExit}>Back</button>\n      </div>\n    )\n  }\n\n  return (\n    <div className=\"quiz\">\n      <div className=\"top-bar\">\n        <div>Q {index + 1}/{filtered.length}</div>\n        <div>Time left: {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2,'0')}</div>\n      </div>\n\n      {!finished ? (\n        <>\n          <QuestionCard\n            question={filtered[index]}\n            value={answers[index]}\n            onAnswer={handleAnswer}\n          />\n\n          <div className=\"controls\">\n            <button onClick={prev} disabled={index === 0}>Previous</button>\n            <button onClick={next} disabled={index === filtered.length - 1}>Next</button>\n            <button onClick={submit}>Submit Quiz</button>\n            <button onClick={onExit}>Quit</button>\n          </div>\n        </>\n      ) : (\n        <div className=\"results\">\n          <h2>Results</h2>\n          <p>Score: {score} / {filtered.length} ({Math.round((score / filtered.length) * 100)}%)</p>\n          <button onClick={() => {\n            // store attempt\n            const attempts = JSON.parse(localStorage.getItem('nurse-quiz-attempts') || '[]')\n            attempts.unshift({ date: new Date().toISOString(), score, total: filtered.length, category })\n            localStorage.setItem('nurse-quiz-attempts', JSON.stringify(attempts.slice(0,50)))\n            onExit()\n          }}>Done</button>\n\n          <h3>Review</h3>\n          <ol>\n            {filtered.map((q, i) => (\n              <li key={i}>\n                <strong>{q.question}</strong>\n                <div>Your answer: {answers[i] ?? '—'}</div>\n                <div>Correct answer: {q.correct}</div>\n                {q.explanation && <div className=\"explain\">Explanation: {q.explanation}</div>}\n              </li>\n            ))}\n          </ol>\n        </div>\n      )}\n    </div>\n  )\n}\n```\n\n```javascript name=src/components/QuestionCard.jsx\nimport React from 'react'\n\nexport default function QuestionCard({ question, value, onAnswer }) {\n  return (\n    <div className=\"card\">\n      <h3 dangerouslySetInnerHTML={{ __html: question.question }} />\n      <div className=\"choices\">\n        {question.choices.map((c, idx) => {\n          const isSelected = value === c\n          return (\n            <button\n              key={idx}\n              className={`choice ${isSelected ? 'selected' : ''}`}\n              onClick={() => onAnswer(c)}\n              dangerouslySetInnerHTML={{ __html: c }}\n            />\n          )\n        })}\n      </div>\n    </div>\n  )\n}\n```\n\n```json name=src/data/questions.json\n[\n  {\n    \"id\": 1,\n    \"category\": \"Pharmacology\",\n    \"question\": \"Which of the following is the antidote for opioid overdose?\",\n    \"choices\": [\"Atropine\", \"Naloxone\", \"Flumazenil\", \"Protamine\"],\n    \"correct\": \"Naloxone\",\n    \"explanation\": \"Naloxone is an opioid antagonist used to reverse opioid toxicity.\"\n  },\n  {\n    \"id\": 2,\n    \"category\": \"Cardiac Care\",\n    \"question\": \"A patient with chest pain shows ST elevation in leads II, III, and aVF. Which area of the heart is most likely affected?\",\n    \"choices\": [\"Anterior wall\", \"Lateral wall\", \"Inferior wall\", \"Septal wall\"],\n    \"correct\": \"Inferior wall\",\n    \"explanation\": \"Leads II, III, and aVF view the inferior portion of the heart (typically RCA territory).\"\n  },\n  {\n    \"id\": 3,\n    \"category\": \"Medical-Surgical\",\n    \"question\": \"Which sign indicates increased intracranial pressure?\",\n    \"choices\": [\"Bradycardia with hypertension and irregular respirations\", \"Tachycardia and hypotension\", \"Bounding pulses\", \"Pinpoint pupils only\"],\n    \"correct\": \"Bradycardia with hypertension and irregular respirations\",\n    \"explanation\": \"Cushing's triad (bradycardia, hypertension, irregular respirations) suggests increased ICP.\"\n  },\n  {\n    \"id\": 4,\n    \"category\": \"Pediatrics\",\n    \"question\": \"Which vaccine is contraindicated in an immunocompromised child?\",\n    \"choices\": [\"Inactivated influenza\", \"MMR (live attenuated)\", \"Hepatitis B\", \"DTaP\"],\n    \"correct\": \"MMR (live attenuated)\",\n    \"explanation\": \"Live vaccines (like MMR) are generally contraindicated in significantly immunocompromised patients.\"\n  },\n  {\n    \"id\": 5,\n    \"category\": \"Maternity\",\n    \"question\": \"A pregnant woman at 36 weeks presents with painless bright red vaginal bleeding. The most likely diagnosis is:\",\n    \"choices\": [\"Placenta previa\", \"Placental abruption\", \"Uterine rupture\", \"Cervical polyp\"],\n    \"correct\": \"Placenta previa\",\n    \"explanation\": \"Painless bright red bleeding in late pregnancy is classic for placenta previa.\"\n  }\n]\n```\n\n```css name=src/styles.css\nbody { font-family: system-ui, Arial; background:#f7f9fc; margin:0; padding:20px; color:#111 }\n.container { max-width:900px; margin:0 auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 6px 24px rgba(20,30,50,0.08) }\nh1 { margin-top:0 }\n.setup label { display:block; margin:8px 0 }\n.card { background:#fff; border:1px solid #e6eef8; padding:16px; border-radius:6px; margin:12px 0 }\n.choices { display:flex; flex-direction:column; gap:8px; margin-top:10px }\n.choice { padding:10px; border-radius:6px; border:1px solid #cfe3ff; background:#f6fbff; cursor:pointer; text-align:left }\n.choice.selected { background:#d9f2ff; border-color:#73c0ff }\n.controls { display:flex; gap:8px; margin-top:12px }\n.top-bar { display:flex; justify-content:space-between; margin-bottom:12px; font-weight:600 }\n.results ol { padding-left:20px }\n.explain { margin-top:6px; color:#333 }\nbutton { cursor:pointer }\n```\n\n````markdown name=README.md\n# Nurse Exam Quiz (prototype)\n\nA simple web-based quiz prototype for nursing exam prep.\n\nFeatures\n- Category selection\n- Choose number of questions\n- Timed quiz (default 45s per question)\n- Score and review with explanations\n- Local storage saves settings and attempts\n\nRun locally\n1. Install Node.js (18+ recommended)\n2. In the project root:\n   - npm install\n   - npm run dev\n3. Open http://localhost:5173\n\nNext steps (options)\n- Add backend (Express + DB) for user accounts and centralized question bank\n- Admin UI to add/edit questions or CSV import\n- Analytics / spaced repetition\n- Mobile app (React Native or Flutter) export\n- More question types: multiple-correct, image-based, fill-in\n\nTell me which features or platform you'd like next and whether you meant \"nurses\" — I'll extend this into a fuller app (backend, auth, admin panel, or mobile).\n````\n\nHow to proceed\n- If you confirm \"nurses\", I can expand question bank (I can draft 200+ nursing exam-style Qs by topic).\n- Tell me platform and features you want (backend, user accounts, admin, analytics, export/import).\n- I can convert this to a backend+frontend repo and push git-ready files or give deployment steps (Vercel, Netlify).\n\nWhich direction do you want to take it?",
+      "createdAt": "2026-01-22T09:06:28.919836329Z",
+      "threadID": "3160e9a1-6a8e-42af-9d8d-ae11c30c0f47",
+      "references": [],
+      "skillExecutions": []
+    },
+    {
+      "id": "f30463f4-a05a-4a23-a9e3-1a85dd6d5d6b",
+      "parentMessageID": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+      "role": "user",
+      "content": "App name is N-prep",
+      "createdAt": "2026-01-22T09:06:55.289Z",
+      "threadID": "3160e9a1-6a8e-42af-9d8d-ae11c30c0f47",
+      "references": [],
+      "skillExecutions": []
+    },
+    {
+      "id": "8a5635a9-3af2-4313-a484-e163371c565f",
+      "parentMessageID": "f30463f4-a05a-4a23-a9e3-1a85dd6d5d6b",
+      "intent": "conversation",
+      "role": "assistant",
+      "model": "",
+      "content": "Great — I've renamed the project to \"N-prep\" and updated the prototype files accordingly. Below are the updated project files you can copy into your repo (or I can push them if you want).\n\n```json name=package.json\n{\n  \"name\": \"n-prep\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"N-prep — nursing exam preparation quiz prototype\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.2.0\",\n    \"react-dom\": \"^18.2.0\"\n  },\n  \"devDependencies\": {\n    \"vite\": \"^5.0.0\"\n  }\n}\n```\n\n```html name=index.html\n<!doctype html>\n<html>\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\" />\n    <title>N-prep — Nurse Exam Prep</title>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.jsx\"></script>\n  </body>\n</html>\n```\n\n```javascript name=src/App.jsx\nimport React, { useEffect, useState } from 'react'\nimport Quiz from './components/Quiz.jsx'\nimport questionsData from './data/questions.json'\n\nexport default function App() {\n  const [category, setCategory] = useState('All')\n  const [numQuestions, setNumQuestions] = useState(10)\n  const [started, setStarted] = useState(false)\n  const categories = ['All', ...Array.from(new Set(questionsData.map(q => q.category)))]\n\n  useEffect(() => {\n    // load defaults from localStorage\n    const s = localStorage.getItem('n-prep-settings')\n    if (s) {\n      const parsed = JSON.parse(s)\n      setCategory(parsed.category || 'All')\n      setNumQuestions(parsed.numQuestions || 10)\n    }\n  }, [])\n\n  useEffect(() => {\n    localStorage.setItem('n-prep-settings', JSON.stringify({ category, numQuestions }))\n  }, [category, numQuestions])\n\n  const startQuiz = () => setStarted(true)\n  const reset = () => setStarted(false)\n\n  return (\n    <div className=\"container\">\n      <h1 className=\"brand\">N-prep</h1>\n      <p className=\"tagline\">Nursing exam practice — choose a category and start a timed quiz.</p>\n\n      {!started ? (\n        <div className=\"setup\">\n          <label>\n            Category:\n            <select value={category} onChange={e => setCategory(e.target.value)}>\n              {categories.map(c => <option key={c} value={c}>{c}</option>)}\n            </select>\n          </label>\n\n          <label>\n            Number of questions:\n            <input\n              type=\"number\"\n              min=\"1\"\n              max=\"100\"\n              value={numQuestions}\n              onChange={e => setNumQuestions(Number(e.target.value))}\n            />\n          </label>\n\n          <button onClick={startQuiz}>Start Quiz</button>\n\n          <section className=\"about\">\n            <h2>How it works</h2>\n            <p>Choose a category and number of questions, then take the timed quiz. Review answers at the end.</p>\n          </section>\n        </div>\n      ) : (\n        <Quiz\n          questions={questionsData}\n          category={category}\n          numQuestions={numQuestions}\n          onExit={reset}\n        />\n      )}\n    </div>\n  )\n}\n```\n\n```css name=src/styles.css\nbody { font-family: system-ui, Arial; background:#f7f9fc; margin:0; padding:20px; color:#111 }\n.container { max-width:900px; margin:0 auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 6px 24px rgba(20,30,50,0.08) }\nh1 { margin-top:0 }\n.brand { color:#0b6fb2; margin-bottom:4px }\n.tagline { margin-top:0; margin-bottom:12px; color:#374151 }\n.setup label { display:block; margin:8px 0 }\n.card { background:#fff; border:1px solid #e6eef8; padding:16px; border-radius:6px; margin:12px 0 }\n.choices { display:flex; flex-direction:column; gap:8px; margin-top:10px }\n.choice { padding:10px; border-radius:6px; border:1px solid #cfe3ff; background:#f6fbff; cursor:pointer; text-align:left }\n.choice.selected { background:#d9f2ff; border-color:#73c0ff }\n.controls { display:flex; gap:8px; margin-top:12px }\n.top-bar { display:flex; justify-content:space-between; margin-bottom:12px; font-weight:600 }\n.results ol { padding-left:20px }\n.explain { margin-top:6px; color:#333 }\nbutton { cursor:pointer }\n```\n\n````markdown name=README.md\n# N-prep\n\nN-prep is a simple web-based nursing exam quiz prototype.\n\nFeatures\n- Category selection\n- Choose number of questions\n- Timed quiz (default 45s per question)\n- Score and review with explanations\n- Local storage saves settings and attempts\n\nQuick start\n1. Install Node.js (18+ recommended)\n2. In the project root:\n   - npm install\n   - npm run dev\n3. Open http://localhost:5173\n\nNext steps (options)\n- Add backend (Express + DB) for user accounts and centralized question bank\n- Admin UI to add/edit questions or CSV import\n- Analytics / spaced repetition / performance tracking\n- Mobile app (React Native or Flutter) export\n- More question types: multiple-correct, image-based, fill-in\n\nTell me which features you'd like next (auth, backend, admin panel, larger question bank, or mobile port) and I will scaffold them for N-prep.\n````\n\nNotes:\n- I updated localStorage keys to use the app name (n-prep-settings).\n- Title, branding, README, and package name reflect \"N-prep\".\n\nWhat do you want next?\n- Expand question bank (I can draft hundreds of categorized nursing exam Qs).\n- Add backend and user accounts (I can scaffold Express + SQLite/Postgres).\n- Admin UI to manage questions and import from CSV.\n- Mobile version (React Native / Flutter).\n\nPick one and I’ll scaffold the next step.",
+      "createdAt": "2026-01-22T09:07:26.890076384Z",
+      "threadID": "3160e9a1-6a8e-42af-9d8d-ae11c30c0f47",
+      "references": [],
+      "skillExecutions": []
+    }
+  ],
+  "files": {
+    "package.json": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:package.json#2.15",
+        "language": "json",
+        "name": "package.json",
+        "value": "{\n  \"name\": \"nurse-quiz\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.2.0\",\n    \"react-dom\": \"^18.2.0\"\n  },\n  \"devDependencies\": {\n    \"vite\": \"^5.0.0\"\n  }\n}",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      },
+      {
+        "version": 2,
+        "messageId": "8a5635a9-3af2-4313-a484-e163371c565f",
+        "id": "file:package.json#4.3",
+        "language": "json",
+        "name": "package.json",
+        "value": "{\n  \"name\": \"n-prep\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"N-prep — nursing exam preparation quiz prototype\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.2.0\",\n    \"react-dom\": \"^18.2.0\"\n  },\n  \"devDependencies\": {\n    \"vite\": \"^5.0.0\"\n  }\n}",
+        "type": "file",
+        "timestamp": "2026-01-22T09:07:26.890Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "index.html": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:index.html#2.35",
+        "language": "html",
+        "name": "index.html",
+        "value": "<!doctype html>\n<html>\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\" />\n    <title>Nurse Quiz</title>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.jsx\"></script>\n  </body>\n</html>",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      },
+      {
+        "version": 2,
+        "messageId": "8a5635a9-3af2-4313-a484-e163371c565f",
+        "id": "file:index.html#4.24",
+        "language": "html",
+        "name": "index.html",
+        "value": "<!doctype html>\n<html>\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\" />\n    <title>N-prep — Nurse Exam Prep</title>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.jsx\"></script>\n  </body>\n</html>",
+        "type": "file",
+        "timestamp": "2026-01-22T09:07:26.890Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "src/main.jsx": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:src/main.jsx#2.50",
+        "language": "javascript",
+        "name": "src/main.jsx",
+        "value": "import React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport App from './App.jsx'\nimport './styles.css'\n\ncreateRoot(document.getElementById('root')).render(<App />)",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "src/App.jsx": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:src/App.jsx#2.59",
+        "language": "javascript",
+        "name": "src/App.jsx",
+        "value": "import React, { useEffect, useState } from 'react'\nimport Quiz from './components/Quiz.jsx'\nimport questionsData from './data/questions.json'\n\nexport default function App() {\n  const [category, setCategory] = useState('All')\n  const [numQuestions, setNumQuestions] = useState(10)\n  const [started, setStarted] = useState(false)\n  const categories = ['All', ...Array.from(new Set(questionsData.map(q => q.category)))]\n\n  useEffect(() => {\n    // load defaults from localStorage\n    const s = localStorage.getItem('nurse-quiz-settings')\n    if (s) {\n      const parsed = JSON.parse(s)\n      setCategory(parsed.category || 'All')\n      setNumQuestions(parsed.numQuestions || 10)\n    }\n  }, [])\n\n  useEffect(() => {\n    localStorage.setItem('nurse-quiz-settings', JSON.stringify({ category, numQuestions }))\n  }, [category, numQuestions])\n\n  const startQuiz = () => setStarted(true)\n  const reset = () => setStarted(false)\n\n  return (\n    <div className=\"container\">\n      <h1>Nurse Exam Quiz</h1>\n      {!started ? (\n        <div className=\"setup\">\n          <label>\n            Category:\n            <select value={category} onChange={e => setCategory(e.target.value)}>\n              {categories.map(c => <option key={c} value={c}>{c}</option>)}\n            </select>\n          </label>\n\n          <label>\n            Number of questions:\n            <input\n              type=\"number\"\n              min=\"1\"\n              max=\"100\"\n              value={numQuestions}\n              onChange={e => setNumQuestions(Number(e.target.value))}\n            />\n          </label>\n\n          <button onClick={startQuiz}>Start Quiz</button>\n\n          <section className=\"about\">\n            <h2>How it works</h2>\n            <p>Choose a category and number of questions, then take the timed quiz. Review answers at the end.</p>\n          </section>\n        </div>\n      ) : (\n        <Quiz\n          questions={questionsData}\n          category={category}\n          numQuestions={numQuestions}\n          onExit={reset}\n        />\n      )}\n    </div>\n  )\n}",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      },
+      {
+        "version": 2,
+        "messageId": "8a5635a9-3af2-4313-a484-e163371c565f",
+        "id": "file:src/App.jsx#4.39",
+        "language": "javascript",
+        "name": "src/App.jsx",
+        "value": "import React, { useEffect, useState } from 'react'\nimport Quiz from './components/Quiz.jsx'\nimport questionsData from './data/questions.json'\n\nexport default function App() {\n  const [category, setCategory] = useState('All')\n  const [numQuestions, setNumQuestions] = useState(10)\n  const [started, setStarted] = useState(false)\n  const categories = ['All', ...Array.from(new Set(questionsData.map(q => q.category)))]\n\n  useEffect(() => {\n    // load defaults from localStorage\n    const s = localStorage.getItem('n-prep-settings')\n    if (s) {\n      const parsed = JSON.parse(s)\n      setCategory(parsed.category || 'All')\n      setNumQuestions(parsed.numQuestions || 10)\n    }\n  }, [])\n\n  useEffect(() => {\n    localStorage.setItem('n-prep-settings', JSON.stringify({ category, numQuestions }))\n  }, [category, numQuestions])\n\n  const startQuiz = () => setStarted(true)\n  const reset = () => setStarted(false)\n\n  return (\n    <div className=\"container\">\n      <h1 className=\"brand\">N-prep</h1>\n      <p className=\"tagline\">Nursing exam practice — choose a category and start a timed quiz.</p>\n\n      {!started ? (\n        <div className=\"setup\">\n          <label>\n            Category:\n            <select value={category} onChange={e => setCategory(e.target.value)}>\n              {categories.map(c => <option key={c} value={c}>{c}</option>)}\n            </select>\n          </label>\n\n          <label>\n            Number of questions:\n            <input\n              type=\"number\"\n              min=\"1\"\n              max=\"100\"\n              value={numQuestions}\n              onChange={e => setNumQuestions(Number(e.target.value))}\n            />\n          </label>\n\n          <button onClick={startQuiz}>Start Quiz</button>\n\n          <section className=\"about\">\n            <h2>How it works</h2>\n            <p>Choose a category and number of questions, then take the timed quiz. Review answers at the end.</p>\n          </section>\n        </div>\n      ) : (\n        <Quiz\n          questions={questionsData}\n          category={category}\n          numQuestions={numQuestions}\n          onExit={reset}\n        />\n      )}\n    </div>\n  )\n}",
+        "type": "file",
+        "timestamp": "2026-01-22T09:07:26.890Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "src/components/Quiz.jsx": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:src/components/Quiz.jsx#2.130",
+        "language": "javascript",
+        "name": "src/components/Quiz.jsx",
+        "value": "import React, { useEffect, useMemo, useState } from 'react'\nimport QuestionCard from './QuestionCard.jsx'\n\nfunction shuffle(a){ return a.sort(()=> Math.random() - 0.5) }\n\nexport default function Quiz({ questions, category, numQuestions, onExit }) {\n  const filtered = useMemo(() => {\n    const pool = category === 'All' ? questions : questions.filter(q => q.category === category)\n    return shuffle([...pool]).slice(0, Math.min(numQuestions, pool.length))\n  }, [questions, category, numQuestions])\n\n  const [index, setIndex] = useState(0)\n  const [answers, setAnswers] = useState(() => Array(filtered.length).fill(null))\n  const [secondsLeft, setSecondsLeft] = useState(() => filtered.length * 45) // default 45s per Q\n  const [finished, setFinished] = useState(false)\n\n  useEffect(() => {\n    if (finished) return\n    if (secondsLeft <= 0) {\n      setFinished(true)\n      return\n    }\n    const t = setInterval(() => setSecondsLeft(s => s - 1), 1000)\n    return () => clearInterval(t)\n  }, [secondsLeft, finished])\n\n  const handleAnswer = (choice) => {\n    const next = [...answers]\n    next[index] = choice\n    setAnswers(next)\n  }\n\n  const next = () => setIndex(i => Math.min(i + 1, filtered.length - 1))\n  const prev = () => setIndex(i => Math.max(i - 1, 0))\n\n  const submit = () => setFinished(true)\n\n  const score = finished\n    ? filtered.reduce((acc, q, i) => acc + (answers[i] === q.correct ? 1 : 0), 0)\n    : null\n\n  if (filtered.length === 0) {\n    return (\n      <div>\n        <p>No questions found for this category.</p>\n        <button onClick={onExit}>Back</button>\n      </div>\n    )\n  }\n\n  return (\n    <div className=\"quiz\">\n      <div className=\"top-bar\">\n        <div>Q {index + 1}/{filtered.length}</div>\n        <div>Time left: {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2,'0')}</div>\n      </div>\n\n      {!finished ? (\n        <>\n          <QuestionCard\n            question={filtered[index]}\n            value={answers[index]}\n            onAnswer={handleAnswer}\n          />\n\n          <div className=\"controls\">\n            <button onClick={prev} disabled={index === 0}>Previous</button>\n            <button onClick={next} disabled={index === filtered.length - 1}>Next</button>\n            <button onClick={submit}>Submit Quiz</button>\n            <button onClick={onExit}>Quit</button>\n          </div>\n        </>\n      ) : (\n        <div className=\"results\">\n          <h2>Results</h2>\n          <p>Score: {score} / {filtered.length} ({Math.round((score / filtered.length) * 100)}%)</p>\n          <button onClick={() => {\n            // store attempt\n            const attempts = JSON.parse(localStorage.getItem('nurse-quiz-attempts') || '[]')\n            attempts.unshift({ date: new Date().toISOString(), score, total: filtered.length, category })\n            localStorage.setItem('nurse-quiz-attempts', JSON.stringify(attempts.slice(0,50)))\n            onExit()\n          }}>Done</button>\n\n          <h3>Review</h3>\n          <ol>\n            {filtered.map((q, i) => (\n              <li key={i}>\n                <strong>{q.question}</strong>\n                <div>Your answer: {answers[i] ?? '—'}</div>\n                <div>Correct answer: {q.correct}</div>\n                {q.explanation && <div className=\"explain\">Explanation: {q.explanation}</div>}\n              </li>\n            ))}\n          </ol>\n        </div>\n      )}\n    </div>\n  )\n}",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "src/components/QuestionCard.jsx": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:src/components/QuestionCard.jsx#2.233",
+        "language": "javascript",
+        "name": "src/components/QuestionCard.jsx",
+        "value": "import React from 'react'\n\nexport default function QuestionCard({ question, value, onAnswer }) {\n  return (\n    <div className=\"card\">\n      <h3 dangerouslySetInnerHTML={{ __html: question.question }} />\n      <div className=\"choices\">\n        {question.choices.map((c, idx) => {\n          const isSelected = value === c\n          return (\n            <button\n              key={idx}\n              className={`choice ${isSelected ? 'selected' : ''}`}\n              onClick={() => onAnswer(c)}\n              dangerouslySetInnerHTML={{ __html: c }}\n            />\n          )\n        })}\n      </div>\n    </div>\n  )\n}",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "src/data/questions.json": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:src/data/questions.json#2.258",
+        "language": "json",
+        "name": "src/data/questions.json",
+        "value": "[\n  {\n    \"id\": 1,\n    \"category\": \"Pharmacology\",\n    \"question\": \"Which of the following is the antidote for opioid overdose?\",\n    \"choices\": [\"Atropine\", \"Naloxone\", \"Flumazenil\", \"Protamine\"],\n    \"correct\": \"Naloxone\",\n    \"explanation\": \"Naloxone is an opioid antagonist used to reverse opioid toxicity.\"\n  },\n  {\n    \"id\": 2,\n    \"category\": \"Cardiac Care\",\n    \"question\": \"A patient with chest pain shows ST elevation in leads II, III, and aVF. Which area of the heart is most likely affected?\",\n    \"choices\": [\"Anterior wall\", \"Lateral wall\", \"Inferior wall\", \"Septal wall\"],\n    \"correct\": \"Inferior wall\",\n    \"explanation\": \"Leads II, III, and aVF view the inferior portion of the heart (typically RCA territory).\"\n  },\n  {\n    \"id\": 3,\n    \"category\": \"Medical-Surgical\",\n    \"question\": \"Which sign indicates increased intracranial pressure?\",\n    \"choices\": [\"Bradycardia with hypertension and irregular respirations\", \"Tachycardia and hypotension\", \"Bounding pulses\", \"Pinpoint pupils only\"],\n    \"correct\": \"Bradycardia with hypertension and irregular respirations\",\n    \"explanation\": \"Cushing's triad (bradycardia, hypertension, irregular respirations) suggests increased ICP.\"\n  },\n  {\n    \"id\": 4,\n    \"category\": \"Pediatrics\",\n    \"question\": \"Which vaccine is contraindicated in an immunocompromised child?\",\n    \"choices\": [\"Inactivated influenza\", \"MMR (live attenuated)\", \"Hepatitis B\", \"DTaP\"],\n    \"correct\": \"MMR (live attenuated)\",\n    \"explanation\": \"Live vaccines (like MMR) are generally contraindicated in significantly immunocompromised patients.\"\n  },\n  {\n    \"id\": 5,\n    \"category\": \"Maternity\",\n    \"question\": \"A pregnant woman at 36 weeks presents with painless bright red vaginal bleeding. The most likely diagnosis is:\",\n    \"choices\": [\"Placenta previa\", \"Placental abruption\", \"Uterine rupture\", \"Cervical polyp\"],\n    \"correct\": \"Placenta previa\",\n    \"explanation\": \"Painless bright red bleeding in late pregnancy is classic for placenta previa.\"\n  }\n]",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "src/styles.css": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:src/styles.css#2.303",
+        "language": "css",
+        "name": "src/styles.css",
+        "value": "body { font-family: system-ui, Arial; background:#f7f9fc; margin:0; padding:20px; color:#111 }\n.container { max-width:900px; margin:0 auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 6px 24px rgba(20,30,50,0.08) }\nh1 { margin-top:0 }\n.setup label { display:block; margin:8px 0 }\n.card { background:#fff; border:1px solid #e6eef8; padding:16px; border-radius:6px; margin:12px 0 }\n.choices { display:flex; flex-direction:column; gap:8px; margin-top:10px }\n.choice { padding:10px; border-radius:6px; border:1px solid #cfe3ff; background:#f6fbff; cursor:pointer; text-align:left }\n.choice.selected { background:#d9f2ff; border-color:#73c0ff }\n.controls { display:flex; gap:8px; margin-top:12px }\n.top-bar { display:flex; justify-content:space-between; margin-bottom:12px; font-weight:600 }\n.results ol { padding-left:20px }\n.explain { margin-top:6px; color:#333 }\nbutton { cursor:pointer }",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      },
+      {
+        "version": 2,
+        "messageId": "8a5635a9-3af2-4313-a484-e163371c565f",
+        "id": "file:src/styles.css#4.112",
+        "language": "css",
+        "name": "src/styles.css",
+        "value": "body { font-family: system-ui, Arial; background:#f7f9fc; margin:0; padding:20px; color:#111 }\n.container { max-width:900px; margin:0 auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 6px 24px rgba(20,30,50,0.08) }\nh1 { margin-top:0 }\n.brand { color:#0b6fb2; margin-bottom:4px }\n.tagline { margin-top:0; margin-bottom:12px; color:#374151 }\n.setup label { display:block; margin:8px 0 }\n.card { background:#fff; border:1px solid #e6eef8; padding:16px; border-radius:6px; margin:12px 0 }\n.choices { display:flex; flex-direction:column; gap:8px; margin-top:10px }\n.choice { padding:10px; border-radius:6px; border:1px solid #cfe3ff; background:#f6fbff; cursor:pointer; text-align:left }\n.choice.selected { background:#d9f2ff; border-color:#73c0ff }\n.controls { display:flex; gap:8px; margin-top:12px }\n.top-bar { display:flex; justify-content:space-between; margin-bottom:12px; font-weight:600 }\n.results ol { padding-left:20px }\n.explain { margin-top:6px; color:#333 }\nbutton { cursor:pointer }",
+        "type": "file",
+        "timestamp": "2026-01-22T09:07:26.890Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ],
+    "README.md": [
+      {
+        "version": 1,
+        "messageId": "446916b6-4d4c-4a4e-b4ad-3cde7466cf48",
+        "id": "file:README.md#2.319",
+        "language": "markdown",
+        "name": "README.md",
+        "value": "# Nurse Exam Quiz (prototype)\n\nA simple web-based quiz prototype for nursing exam prep.\n\nFeatures\n- Category selection\n- Choose number of questions\n- Timed quiz (default 45s per question)\n- Score and review with explanations\n- Local storage saves settings and attempts\n\nRun locally\n1. Install Node.js (18+ recommended)\n2. In the project root:\n   - npm install\n   - npm run dev\n3. Open http://localhost:5173\n\nNext steps (options)\n- Add backend (Express + DB) for user accounts and centralized question bank\n- Admin UI to add/edit questions or CSV import\n- Analytics / spaced repetition\n- Mobile app (React Native or Flutter) export\n- More question types: multiple-correct, image-based, fill-in\n\nTell me which features or platform you'd like next and whether you meant \"nurses\" — I'll extend this into a fuller app (backend, auth, admin panel, or mobile).",
+        "type": "file",
+        "timestamp": "2026-01-22T09:06:28.919Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      },
+      {
+        "version": 2,
+        "messageId": "8a5635a9-3af2-4313-a484-e163371c565f",
+        "id": "file:README.md#4.130",
+        "language": "markdown",
+        "name": "README.md",
+        "value": "# N-prep\n\nN-prep is a simple web-based nursing exam quiz prototype.\n\nFeatures\n- Category selection\n- Choose number of questions\n- Timed quiz (default 45s per question)\n- Score and review with explanations\n- Local storage saves settings and attempts\n\nQuick start\n1. Install Node.js (18+ recommended)\n2. In the project root:\n   - npm install\n   - npm run dev\n3. Open http://localhost:5173\n\nNext steps (options)\n- Add backend (Express + DB) for user accounts and centralized question bank\n- Admin UI to add/edit questions or CSV import\n- Analytics / spaced repetition / performance tracking\n- Mobile app (React Native or Flutter) export\n- More question types: multiple-correct, image-based, fill-in\n\nTell me which features you'd like next (auth, backend, admin panel, larger question bank, or mobile port) and I will scaffold them for N-prep.",
+        "type": "file",
+        "timestamp": "2026-01-22T09:07:26.890Z",
+        "isStreaming": false,
+        "isUserEdited": false
+      }
+    ]
+  }
+}
